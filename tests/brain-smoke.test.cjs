@@ -53,3 +53,17 @@ test("brain save/load preserves the four-output and prediction model shapes", ()
   assert.equal(restored.predictW.length, 64);
   assert.equal(restored.predictW[0].length, 130);
 });
+
+test("adaptive learning, prioritized replay, and eligibility traces remain finite", () => {
+  const brain = new NeuralBrain();
+  for (let step = 0; step < 120; step++) {
+    const input = Float32Array.from({length:64}, (_,i) =>
+      Math.sin(step * 0.11 + i * 0.09) * 0.6);
+    brain.act(input, step % 13 === 0 ? 0.12 : -0.003);
+  }
+  assert.ok(Number.isFinite(brain.learningRate));
+  assert.ok(brain.learningRate >= 0.000012 && brain.learningRate <= 0.00011);
+  assert.ok(brain.replay.some(item => Number.isFinite(item.priority)));
+  assert.ok(brain.actorEligibility.every(Number.isFinite));
+  assert.ok(brain.readout.every(row => row.every(Number.isFinite)));
+});
