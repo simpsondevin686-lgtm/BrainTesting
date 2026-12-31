@@ -1,7 +1,7 @@
 (() => {
 const canvas=document.getElementById("world"),ctx=canvas.getContext("2d"),el=id=>document.getElementById(id);
 const brain=new NeuralBrain(),restored=brain.load();
-const W=900,H=620;let running=true,drag=false,steps=0,reward=0,lastDistance=null,saveTick=0,energy=.8;
+const W=900,H=620;let running=true,drag=false,steps=0,reward=0,lastDistance=null,lastWallDistance=null,saveTick=0,energy=.8;
 const bug={x:450,y:310,a:Math.random()*Math.PI*2,v:0};
 let trees=[{x:170,y:145,r:30},{x:710,y:155,r:32},{x:700,y:470,r:29},{x:195,y:475,r:27}];
 const visit=new Uint16Array(14*10);
@@ -35,15 +35,19 @@ function saveAll(){const brainOK=brain.save();let worldOK=true;try{localStorage.
 function update(){
  const {d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);visit[c]=Math.min(65535,visit[c]+1);
  const progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
- const wallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y),danger=wallDistance<55?(55-wallDistance)/55:0;
- // Reward values define the survival task; they do not prescribe a direction.
- // The neural policy must discover the movements that earn these outcomes.
- const exploreBonus=novelty*.003;
+ const wallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y);
+ // Continuous wall-risk feedback begins well before physical contact.
+ const danger=clamp((190-wallDistance)/190,0,1);
+ const wallClearanceChange=lastWallDistance===null?0:clamp((wallDistance-lastWallDistance)/28,-1,1);
+ lastWallDistance=wallDistance;
+ // These are outcome rewards, not instructions to turn in a fixed direction.
+ const exploreBonus=novelty*.002;
  const treeReward=proximity*.055;
  const progressReward=clamp(progress*.055,-.045,.045);
- const dangerPenalty=danger*.11;
+ const dangerPenalty=danger*.14;
+ const wallEscapeReward=wallClearanceChange*.035;
  const energyPenalty=energy<.2?.012:0;
- reward=clamp(progressReward+treeReward+exploreBonus-dangerPenalty-energyPenalty-.006,-.18,.18);
+ reward=clamp(progressReward+treeReward+exploreBonus+wallEscapeReward-dangerPenalty-energyPenalty-.006,-.22,.22);
  if(!drag){
    const action=brain.act(sense(),reward);
    bug.a+=action.turn*.24;
@@ -71,7 +75,7 @@ function loop(){if(running)for(let i=0;i<2;i++)update();requestAnimationFrame(lo
 function pos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 canvas.addEventListener("pointerdown",e=>{const p=pos(e);if(Math.hypot(p.x-bug.x,p.y-bug.y)<38){drag=true;canvas.setPointerCapture(e.pointerId);bug.v=0}});
 canvas.addEventListener("pointermove",e=>{if(drag){const p=pos(e),dx=p.x-bug.x,dy=p.y-bug.y;if(Math.hypot(dx,dy)>3)bug.a=Math.atan2(dy,dx);bug.x=p.x;bug.y=p.y;bug.v=0;lastDistance=nearest().d}});
-function release(){drag=false;lastDistance=nearest().d}canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);
+function release(){drag=false;lastDistance=nearest().d;lastWallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y)}canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);
 el("run").onclick=()=>{running=!running;el("run").textContent=running?"⏸ Pause":"▶ Resume";el("mode").textContent=running?"Learning":"Paused"};
 el("reset").onclick=()=>{localStorage.removeItem("little-brain-v5");localStorage.removeItem("little-life-world-v5");location.reload()};
 el("save").onclick=()=>{const ok=saveAll();el("log").textContent=ok?"Brain, recurrent memory, replay samples, creature state, and exploration history saved.":"Could not save everything. Check available browser storage and try again."};
