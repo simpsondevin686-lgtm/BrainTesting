@@ -53,7 +53,7 @@ function update(){
    const action=brain.act(sense(),reward);
    bug.a+=action.turn*.16;
    bug.gaze=clamp(bug.gaze+action.gaze*.045,-.9,.9);
-   bug.v=clamp((bug.v+action.thrust*.045)*.985,0,1.7);
+   bug.v=clamp((bug.v+action.thrust*.12)*.99,0,2.4);
    const nextX=bug.x+Math.cos(bug.a)*bug.v*2.0;
    const nextY=bug.y+Math.sin(bug.a)*bug.v*2.0;
    const hitX=nextX<18||nextX>W-18,hitY=nextY<18||nextY>H-18;
