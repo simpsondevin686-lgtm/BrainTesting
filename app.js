@@ -35,8 +35,8 @@ function update(){
    bug.v=clamp(bug.v+action.thrust*.065,-.5,2.1);
    bug.x=clamp(bug.x+Math.cos(bug.a)*bug.v*2.1,18,W-18);
    bug.y=clamp(bug.y+Math.sin(bug.a)*bug.v*2.1,18,H-18);
-   energy=clamp(energy-Math.abs(bug.v)*.0008+(proximity*.0012),0,1);
- } else {brain.act(sense(),0);}
+   energy=clamp(energy-Math.abs(bug.v)*.00055+(proximity*.0022),0,1);
+ } else {brain.last=null;}
  steps++;if(++saveTick%240===0)brain.save();
  el("age").textContent=steps.toLocaleString();el("reward").textContent=brain.dopamine.toFixed(3);el("distance").textContent=Math.round(d)+" px";el("learn").textContent=brain.updates.toLocaleString();
  if(el("replay"))el("replay").textContent=brain.replay.length.toLocaleString();
