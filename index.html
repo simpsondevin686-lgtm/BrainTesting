@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Little Brain — Artificial Life Lab</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui, sans-serif;background:#10151b;color:#eef4f6}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#243342,#10151b 60%);min-height:100vh}
+header{padding:16px 18px;text-align:center}h1{font-size:clamp(27px,5vw,42px);margin:4px}header p{margin:4px;color:#b7c6ce;font-size:16px}
+main{width:min(100%,920px);margin:auto;padding:0 12px 28px}
+.panel{background:#1b252e;border:1px solid #344653;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 8px 30px #0004}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1.45;background:#b8c9a3;border-radius:12px;touch-action:none}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+button{border:0;border-radius:12px;padding:13px 17px;font-size:16px;font-weight:750;color:#fff;background:#287b70;flex:1;min-width:120px}
+button.secondary{background:#40515f}button.warn{background:#8a5437}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#111a20;border-radius:12px;padding:10px;text-align:center}.stat strong{display:block;font-size:22px}.stat span{font-size:12px;color:#b7c6ce}
+h2{font-size:19px;margin:4px 0 10px}p{line-height:1.45;color:#d2dde2}.hint{font-size:14px;color:#aebdc5}
+#log{min-height:24px;color:#aee5d1;font-size:14px}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}button{min-width:42%}}
+</style>
+</head>
+<body>
+<header><h1>🧠 Little Brain</h1><p>A tiny creature learning its world</p></header>
+<main>
+<section class="panel"><canvas id="world" width="900" height="620" aria-label="Simulation world. Drag the creature to move it manually."></canvas>
+<div class="controls"><button id="run">⏸ Pause</button><button id="reset" class="secondary">↻ New brain</button><button id="save" class="secondary">Save brain</button></div>
+<p class="hint">Touch and drag the blue creature to move it yourself. Release it and watch what it chooses to do.</p></section>
+<section class="panel"><h2>Brain activity</h2><div class="stats">
+<div class="stat"><strong id="age">0</strong><span>Simulation steps</span></div>
+<div class="stat"><strong id="reward">0.00</strong><span>Recent reward</span></div>
+<div class="stat"><strong id="distance">—</strong><span>Nearest tree</span></div>
+<div class="stat"><strong id="learn">0</strong><span>Learning updates</span></div>
+<div class="stat"><strong>256</strong><span>Neurons</span></div>
+<div class="stat"><strong id="mode">Learning</strong><span>Brain status</span></div>
+</div><p id="log">The creature starts with random connections. Rewards near trees gradually change its neural connections.</p></section>
+<section class="panel"><h2>What is happening?</h2><p>The creature senses where nearby trees are, then its neural network chooses whether to turn left, turn right, or move forward. Being near a tree gives it a reward. A reward signal strengthens connections that helped produce useful actions.</p><p class="hint">This is a small learning experiment, not a conscious creature. Its brain is simulated in JavaScript and its saved weights stay in this browser.</p></section>
+</main>
+<script src="brain.js"></script><script src="app.js"></script>
+</body></html>
