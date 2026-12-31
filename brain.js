@@ -54,7 +54,7 @@ class NeuralBrain {
       const nextValue=current.value;
       this.applyDopamine(reward+this.gamma*nextValue-this.last.value);
       this.totalExperience++;
-      if(++this.trainCounter%5===0)this.trainReplay(3);
+      if(++this.trainCounter%10===0)this.trainReplay(1);
     }
     const turn=clamp(current.turn+gaussian()*this.sigma,-1,1);
     const thrust=clamp(current.thrust+gaussian()*this.sigma,-1,1);
@@ -117,18 +117,18 @@ class NeuralBrain {
   save(){
     try{
       const arrays=["wSA","bA","wEA","bE","wME","bM","readout","readoutBias","memAIndex","memRIndex","memAWeight","memRWeight","memBias","rewardGain","rewardDecay","rewardState","memory"];
-      const data={version:4,arrays:{},dopamine:this.dopamine,dopamineTrace:this.dopamineTrace,updates:this.updates,totalExperience:this.totalExperience,
+      const data={version:5,arrays:{},dopamine:this.dopamine,dopamineTrace:this.dopamineTrace,updates:this.updates,totalExperience:this.totalExperience,
         replay:this.replay.slice(-48).map(s=>({state:Array.from(s.state),memory:Array.from(s.memory),rewardState:Array.from(s.rewardState),trace:s.trace,action:s.action,reward:s.reward,nextState:Array.from(s.nextState),nextMemory:Array.from(s.nextMemory),nextRewardState:Array.from(s.nextRewardState),done:s.done}))};
       for(const name of arrays){
         const value=this[name],isIndex=name.endsWith("Index"),flat=Array.isArray(value)?value.flatMap(row=>Array.from(row)):Array.from(value);
         data.arrays[name]=packNumbers(flat,isIndex);
       }
-      localStorage.setItem("little-brain-v4",JSON.stringify(data));return true;
+      localStorage.setItem("little-brain-v5",JSON.stringify(data));return true;
     }catch(e){return false}
   }
   load(){
     try{
-      const d=JSON.parse(localStorage.getItem("little-brain-v4"));if(!d||d.version!==4)return false;
+      const d=JSON.parse(localStorage.getItem("little-brain-v5"));if(!d||d.version!==5)return false;
       const specs={wSA:1280*64,bA:1280,wEA:128*(1280+64),bE:128,wME:128*(128+384),bM:128,readout:3*128,readoutBias:3,memAIndex:384*8,memRIndex:384*4,memAWeight:384*8,memRWeight:384*4,memBias:384,rewardGain:64,rewardDecay:64,rewardState:64,memory:384};
       for(const [name,size] of Object.entries(specs)){
         const v=d.arrays?.[name];if(typeof v!=="string")return false;
