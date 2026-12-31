@@ -35,7 +35,7 @@ function saveAll(){const brainOK=brain.save();let worldOK=true;try{localStorage.
 function update(){
  const {t,d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);
  const treeContact=d<=t.r+19;
- const treeTouchReward=treeContact&&!touchingTree?1:0;
+ const treeTouchReward=treeContact?1:0;
  touchingTree=treeContact;visit[c]=Math.min(65535,visit[c]+1);
  const progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
  const wallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y);
