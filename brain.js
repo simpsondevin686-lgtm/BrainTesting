@@ -99,7 +99,8 @@ class NeuralBrain {
   }
   trainOne(s){
     const f=this.forward(s.state,s.memory,s.trace,s.rewardState),nf=this.forward(s.nextState,s.nextMemory,s.trace,s.nextRewardState);
-    const td=clamp(s.reward+this.gamma*nf.value-f.value,-1,1);\n    s.priority=Math.max(.02,Math.abs(td)+.03);
+    const td=clamp(s.reward+this.gamma*nf.value-f.value,-1,1);
+    s.priority=Math.max(.02,Math.abs(td)+.03);
     const lr=this.learningRate, gTurn=td*(s.action.turn-f.turn)/(this.sigma*this.sigma),gThrust=td*(s.action.thrust-f.thrust)/(this.sigma*this.sigma),gGaze=td*((s.action.gaze||0)-f.gaze)/(this.sigma*this.sigma),gValue=td;
     const motorGrad=new Float32Array(128),oldRead=this.readout.map(r=>r.slice());
     for(let j=0;j<128;j++){
