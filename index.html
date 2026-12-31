@@ -2,39 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Little Brain — Artificial Life Lab</title>
+<meta name="theme-color" content="#10151b"><title>Little Life — Learning Creature Lab</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui, sans-serif;background:#10151b;color:#eef4f6}
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#10151b;color:#eef4f6}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#243342,#10151b 60%);min-height:100vh}
 header{padding:16px 18px;text-align:center}h1{font-size:clamp(27px,5vw,42px);margin:4px}header p{margin:4px;color:#b7c6ce;font-size:16px}
-main{width:min(100%,920px);margin:auto;padding:0 12px 28px}
-.panel{background:#1b252e;border:1px solid #344653;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 8px 30px #0004}
+main{width:min(100%,960px);margin:auto;padding:0 12px 28px}.panel{background:#1b252e;border:1px solid #344653;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 8px 30px #0004}
 canvas{display:block;width:100%;height:auto;aspect-ratio:1.45;background:#b8c9a3;border-radius:12px;touch-action:none}
-.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
-button{border:0;border-radius:12px;padding:13px 17px;font-size:16px;font-weight:750;color:#fff;background:#287b70;flex:1;min-width:120px}
-button.secondary{background:#40515f}button.warn{background:#8a5437}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:#111a20;border-radius:12px;padding:10px;text-align:center}.stat strong{display:block;font-size:22px}.stat span{font-size:12px;color:#b7c6ce}
-h2{font-size:19px;margin:4px 0 10px}p{line-height:1.45;color:#d2dde2}.hint{font-size:14px;color:#aebdc5}
-#log{min-height:24px;color:#aee5d1;font-size:14px}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}button{border:0;border-radius:12px;padding:13px 17px;font-size:16px;font-weight:750;color:#fff;background:#287b70;flex:1;min-width:115px}button.secondary{background:#40515f}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#111a20;border-radius:12px;padding:10px;text-align:center}.stat strong{display:block;font-size:22px}.stat span{font-size:12px;color:#b7c6ce}
+h2{font-size:19px;margin:4px 0 10px}p{line-height:1.45;color:#d2dde2}.hint{font-size:14px;color:#aebdc5}#log{min-height:24px;color:#aee5d1;font-size:14px}
+.arch{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.arch div{background:#111a20;padding:10px;border-radius:10px}.arch b{display:block;font-size:18px}.arch span{font-size:13px;color:#b7c6ce}
 @media(max-width:480px){.stats{grid-template-columns:repeat(2,1fr)}button{min-width:42%}}
-</style>
-</head>
-<body>
-<header><h1>🧠 Little Brain</h1><p>A tiny creature learning its world</p></header>
+</style></head>
+<body><header><h1>🧠 Little Life</h1><p>A creature with a learning, remembering brain</p></header>
 <main>
 <section class="panel"><canvas id="world" width="900" height="620" aria-label="Simulation world. Drag the creature to move it manually."></canvas>
-<div class="controls"><button id="run">⏸ Pause</button><button id="reset" class="secondary">↻ New brain</button><button id="save" class="secondary">Save brain</button></div>
-<p class="hint">Touch and drag the blue creature to move it yourself. Release it and watch what it chooses to do.</p></section>
+<div class="controls"><button id="run">⏸ Pause</button><button id="reset" class="secondary">↻ New brain</button><button id="save" class="secondary">Save brain</button><button id="addTree" class="secondary">Add tree</button></div>
+<p class="hint">Drag the creature to move it manually. Release it and let its own continuous motor system take over.</p></section>
 <section class="panel"><h2>Brain activity</h2><div class="stats">
-<div class="stat"><strong id="age">0</strong><span>Simulation steps</span></div>
-<div class="stat"><strong id="reward">0.00</strong><span>Recent reward</span></div>
-<div class="stat"><strong id="distance">—</strong><span>Nearest tree</span></div>
-<div class="stat"><strong id="learn">0</strong><span>Learning updates</span></div>
-<div class="stat"><strong>512</strong><span>Neurons</span></div>
-<div class="stat"><strong id="mode">Learning</strong><span>Brain status</span></div>
-</div><p id="log">The creature starts with random connections. Rewards near trees gradually change its neural connections.</p></section>
-<section class="panel"><h2>What is happening?</h2><p>The creature senses where nearby trees are, then its neural network outputs continuous turning and thrust values. A dopamine-like reward prediction error compares expected reward with what actually happened and adjusts the connections that produced the action.</p><p class="hint">This is a small learning experiment, not a conscious creature. Its brain is simulated in JavaScript and its saved weights stay in this browser.</p></section>
-</main>
-<script src="brain.js"></script><script src="app.js"></script>
-</body></html>
+<div class="stat"><strong id="age">0</strong><span>Simulation steps</span></div><div class="stat"><strong id="reward">0.00</strong><span>Dopamine prediction error</span></div><div class="stat"><strong id="distance">—</strong><span>Nearest tree</span></div>
+<div class="stat"><strong id="learn">0</strong><span>Learning updates</span></div><div class="stat"><strong>2,048</strong><span>Neural units</span></div><div class="stat"><strong id="mode">Learning</strong><span>Brain status</span></div>
+<div class="stat"><strong id="replay">0</strong><span>Replay memories</span></div><div class="stat"><strong id="energy">80%</strong><span>Energy</span></div><div class="stat"><strong id="curiosity">1.00</strong><span>Novelty signal</span></div>
+</div><p id="log">A new brain is starting.</p></section>
+<section class="panel"><h2>Brain regions</h2><div class="arch">
+<div><b>64 sensory</b><span>Tree direction, distance, walls, surroundings, internal drives.</span></div>
+<div><b>1,280 association</b><span>Combines sensory patterns.</span></div>
+<div><b>128 emotion</b><span>Combines associations with reward-system signals.</span></div>
+<div><b>64 reward</b><span>Tracks dopamine-like prediction errors over time.</span></div>
+<div><b>128 motor</b><span>Produces continuous turning and thrust.</span></div>
+<div><b>384 memory</b><span>Recurrent state with reward-modulated synaptic changes.</span></div>
+</div></section>
+<section class="panel"><h2>How learning works</h2>
+<p>The creature uses an actor-critic reinforcement-learning system. It compares predicted reward with the reward it receives, then uses that prediction error as a dopamine-like teaching signal.</p>
+<p>It stores recent transitions in an experience-replay buffer and trains again on sampled past experiences. A novelty signal encourages exploration, while wall proximity and low energy create costs. Learned weights, internal memory, and a portion of replay experiences are saved in this browser.</p>
+<p class="hint">This is a computational learning experiment, not a conscious animal. Learning is not guaranteed to produce tree-seeking immediately; use repeated trials and compare its behavior over time.</p></section>
+</main><script src="brain.js"></script><script src="app.js"></script></body></html>
