@@ -1,82 +1,132 @@
 /*
- * Little Life v3 — 1,024-neuron continuous actor-critic brain.
- * 16 sensory + 880 association + 64 dopamine-sensitive emotion + 64 motor = 1,024.
- * Motor population is decoded into continuous turn/thrust values; no preset movement list.
- * Dopamine is a temporal-difference reward prediction error, not a literal chemical.
+ * LITTLE LIFE v4
+ * 2,048 neural units:
+ * 64 sensory, 1,280 association, 128 emotion, 64 reward,
+ * 128 motor, 384 recurrent memory.
+ *
+ * Continuous Gaussian actor + learned value critic (actor-critic).
+ * Temporal-difference error is the dopamine-like teaching signal.
+ * Experience replay trains from stored transitions; memory has sparse
+ * recurrent synapses and reward-modulated plasticity.
  */
 class NeuralBrain {
   constructor() {
-    this.sensory=16; this.association=880; this.emotionCount=64; this.motorCount=64;
-    this.wSense=matrix(880,16,.075); this.bSense=Array(880).fill(0);
-    this.wEmotion=matrix(64,881,.065); this.bEmotion=Array(64).fill(0);
-    this.wMotor=matrix(64,64,.075); this.bMotor=Array(64).fill(0);
-    this.readout=matrix(3,64,.08); this.readoutBias=[0,0,0];
-    this.dopamineWeights=Array.from({length:64},()=>.15+Math.random()*.25);
-    this.dopamine=0; this.dopamineTrace=0; this.updates=0; this.last=null;
-    this.gamma=.97; this.lr=.00022; this.sigma=.32;
+    this.sizes={sensory:64,association:1280,emotion:128,reward:64,motor:128,memory:384};
+    this.wSA=randMatrix(1280,64,.075); this.bA=new Float32Array(1280);
+    this.wEA=randMatrix(128,1280+64,.035); this.bE=new Float32Array(128);
+    this.wME=randMatrix(128,128+384,.05); this.bM=new Float32Array(128);
+    this.readout=randMatrix(3,128,.07); this.readoutBias=new Float32Array(3);
+    this.memAIndex=new Uint16Array(384*8); this.memRIndex=new Uint16Array(384*4);
+    this.memAWeight=new Float32Array(384*8); this.memRWeight=new Float32Array(384*4);
+    this.memBias=new Float32Array(384);
+    for(let i=0;i<384;i++){
+      for(let j=0;j<8;j++){const p=i*8+j;this.memAIndex[p]=Math.floor(Math.random()*1280);this.memAWeight[p]=(Math.random()-.5)*.24;}
+      for(let j=0;j<4;j++){const p=i*4+j;this.memRIndex[p]=Math.floor(Math.random()*384);this.memRWeight[p]=(Math.random()-.5)*.18;}
+    }
+    this.rewardGain=Float32Array.from({length:64},(_,i)=>.7+i/64);
+    this.rewardDecay=Float32Array.from({length:64},(_,i)=>.72+(i%8)*.03);
+    this.rewardState=new Float32Array(64); this.memory=new Float32Array(384);
+    this.replay=[]; this.replayLimit=1200; this.last=null;
+    this.dopamine=0; this.dopamineTrace=0; this.updates=0; this.totalExperience=0;
+    this.gamma=.985; this.learningRate=.000035; this.sigma=.28; this.trainCounter=0;
   }
-  forward(input,dopamineSignal=this.dopamineTrace) {
-    const h=this.wSense.map((r,i)=>Math.tanh(dot(r,input)+this.bSense[i]));
-    const emotionInput=h.concat([clamp(dopamineSignal,-1,1)]);
-    const e=this.wEmotion.map((r,i)=>Math.tanh(dot(r,emotionInput)+this.bEmotion[i]+this.dopamineWeights[i]*dopamineSignal));
-    const m=this.wMotor.map((r,i)=>Math.tanh(dot(r,e)+this.bMotor[i]));
-    const z=this.readout.map((r,i)=>dot(r,m)+this.readoutBias[i]);
-    return {h,e,m,turn:Math.tanh(z[0]),thrust:Math.tanh(z[1]),value:Math.tanh(z[2])};
+  forward(input,previousMemory,dopamineTrace) {
+    const a=new Float32Array(1280);
+    for(let i=0;i<1280;i++){let z=this.bA[i],row=this.wSA[i];for(let j=0;j<64;j++)z+=row[j]*input[j];a[i]=Math.tanh(z);}
+    const rewardCells=new Float32Array(64);
+    for(let i=0;i<64;i++)rewardCells[i]=Math.tanh(this.rewardState[i]*this.rewardDecay[i]+dopamineTrace*this.rewardGain[i]);
+    const e=new Float32Array(128);
+    for(let i=0;i<128;i++){let z=this.bE[i],row=this.wEA[i];for(let j=0;j<1280;j++)z+=row[j]*a[j];for(let j=0;j<64;j++)z+=row[1280+j]*rewardCells[j];e[i]=Math.tanh(z);}
+    const mState=new Float32Array(384);
+    for(let i=0;i<384;i++){let z=this.memBias[i],p=i*8,q=i*4;for(let j=0;j<8;j++)z+=this.memAWeight[p+j]*a[this.memAIndex[p+j]];for(let j=0;j<4;j++)z+=this.memRWeight[q+j]*previousMemory[this.memRIndex[q+j]];mState[i]=Math.tanh(z);}
+    const motor=new Float32Array(128);
+    for(let i=0;i<128;i++){let z=this.bM[i],row=this.wME[i];for(let j=0;j<128;j++)z+=row[j]*e[j];for(let j=0;j<384;j++)z+=row[128+j]*mState[j];motor[i]=Math.tanh(z);}
+    const out=new Float32Array(3);
+    for(let i=0;i<3;i++){let z=this.readoutBias[i],row=this.readout[i];for(let j=0;j<128;j++)z+=row[j]*motor[j];out[i]=i===2?Math.tanh(z):Math.tanh(z);}
+    return {a,rewardCells,e,mState,motor,turn:out[0],thrust:out[1],value:out[2]};
   }
   act(input,reward) {
-    const before=this.forward(input,this.dopamineTrace);
-    if(this.last) this.learn(this.last,reward,before.value);
-    const turnNoise=gaussian()*this.sigma, thrustNoise=gaussian()*this.sigma;
-    const turn=clamp(before.turn+turnNoise,-1,1), thrust=clamp(before.thrust+thrustNoise,-1,1);
-    this.last={input:input.slice(),h:before.h,e:before.e,m:before.m,turnMean:before.turn,thrustMean:before.thrust,turnNoise,thrustNoise,value:before.value,oldDopamine:this.dopamineTrace};
+    const prevMem=this.memory.slice(),prevTrace=this.dopamineTrace;
+    const current=this.forward(input,prevMem,prevTrace);
+    if(this.last){
+      const transition={state:this.last.state,memory:this.last.memory,trace:this.last.trace,action:this.last.action,reward,nextState:input.slice(),nextMemory:current.mState.slice(),done:false};
+      this.pushReplay(transition);
+      const nextValue=current.value;
+      this.applyDopamine(reward+this.gamma*nextValue-this.last.value);
+      this.totalExperience++;
+      if(++this.trainCounter%5===0)this.trainReplay(3);
+    }
+    const turn=clamp(current.turn+gaussian()*this.sigma,-1,1);
+    const thrust=clamp(current.thrust+gaussian()*this.sigma,-1,1);
+    this.last={state:input.slice(),memory:prevMem,trace:prevTrace,action:{turn,thrust},value:current.value};
+    this.memory=current.mState;
+    for(let i=0;i<64;i++)this.rewardState[i]=clamp(this.rewardState[i]*this.rewardDecay[i]+this.dopamineTrace*this.rewardGain[i]*.025,-1,1);
     return {turn,thrust};
   }
-  learn(s,reward,nextValue) {
-    const delta=clamp(reward+this.gamma*nextValue-s.value,-1,1);
-    this.dopamine=delta;
-    this.dopamineTrace=clamp(this.dopamineTrace*.82+delta*.55,-1,1);
-    const actorTurn=delta*s.turnNoise/(this.sigma*this.sigma);
-    const actorThrust=delta*s.thrustNoise/(this.sigma*this.sigma);
-    const lr=this.lr, critic=delta*.65;
-    const motorGrad=Array(64).fill(0);
-    for(let j=0;j<64;j++) {
-      const gTurn=actorTurn*(1-s.turnMean*s.turnMean)*this.readout[0][j];
-      const gThrust=actorThrust*(1-s.thrustMean*s.thrustMean)*this.readout[1][j];
-      const gValue=critic*(1-s.value*s.value)*this.readout[2][j];
-      motorGrad[j]=gTurn+gThrust+gValue;
-      this.readout[0][j]=clamp(this.readout[0][j]+lr*actorTurn*(1-s.turnMean*s.turnMean)*s.m[j],-2,2);
-      this.readout[1][j]=clamp(this.readout[1][j]+lr*actorThrust*(1-s.thrustMean*s.thrustMean)*s.m[j],-2,2);
-      this.readout[2][j]=clamp(this.readout[2][j]+lr*critic*(1-s.value*s.value)*s.m[j],-2,2);
+  applyDopamine(error){this.dopamine=clamp(error,-1,1);this.dopamineTrace=clamp(this.dopamineTrace*.84+this.dopamine*.5,-1,1);}
+  pushReplay(t){if(this.replay.length>=this.replayLimit)this.replay.shift();this.replay.push(t);}
+  trainReplay(batchSize){
+    if(this.replay.length<8)return;
+    for(let n=0;n<batchSize;n++){const s=this.replay[Math.floor(Math.random()*this.replay.length)];this.trainOne(s);}
+  }
+  trainOne(s){
+    const f=this.forward(s.state,s.memory,s.trace),nf=this.forward(s.nextState,s.nextMemory,s.trace);
+    const td=clamp(s.reward+this.gamma*nf.value-f.value,-1,1);
+    const lr=this.learningRate, gTurn=td*(s.action.turn-f.turn)/(this.sigma*this.sigma),gThrust=td*(s.action.thrust-f.thrust)/(this.sigma*this.sigma),gValue=td;
+    const motorGrad=new Float32Array(128),oldRead=this.readout.map(r=>r.slice());
+    for(let j=0;j<128;j++){
+      const d0=gTurn*(1-f.turn*f.turn),d1=gThrust*(1-f.thrust*f.thrust),d2=gValue*(1-f.value*f.value);
+      motorGrad[j]=(d0*oldRead[0][j]+d1*oldRead[1][j]+d2*oldRead[2][j])*(1-f.motor[j]*f.motor[j]);
+      for(let o=0;o<3;o++)this.readout[o][j]=clamp(this.readout[o][j]+lr*[d0,d1,d2][o]*f.motor[j],-2,2);
     }
-    this.readoutBias[0]+=lr*actorTurn*(1-s.turnMean*s.turnMean);
-    this.readoutBias[1]+=lr*actorThrust*(1-s.thrustMean*s.thrustMean);
-    this.readoutBias[2]+=lr*critic*(1-s.value*s.value);
-    const emotionGrad=Array(64).fill(0);
-    for(let j=0;j<64;j++) {
-      const back=motorGrad.reduce((sum,g,i)=>sum+g*this.wMotor[i][j],0)*(1-s.e[j]*s.e[j]);
-      emotionGrad[j]=back;
-      for(let k=0;k<64;k++)this.wMotor[k][j]=clamp(this.wMotor[k][j]+lr*motorGrad[k]*s.e[j],-2,2);
-      this.bMotor[j]=clamp(this.bMotor[j]+lr*motorGrad[j],-2,2);
-      this.dopamineWeights[j]=clamp(this.dopamineWeights[j]+lr*back*s.oldDopamine,-2,2);
+    for(let o=0;o<3;o++)this.readoutBias[o]=clamp(this.readoutBias[o]+lr*[gTurn*(1-f.turn*f.turn),gThrust*(1-f.thrust*f.thrust),gValue*(1-f.value*f.value)][o],-2,2);
+    const emotionGrad=new Float32Array(128),memoryGrad=new Float32Array(384);
+    for(let j=0;j<128;j++){
+      let back=0,row=this.wME[j];
+      for(let k=0;k<128;k++)back+=motorGrad[k]*row[k];
+      emotionGrad[j]=back*(1-f.e[j]*f.e[j]);
+      for(let k=0;k<128;k++)row[k]=clamp(row[k]+lr*motorGrad[k]*f.e[j],-2,2);
+      for(let k=0;k<384;k++){const p=128+k;memoryGrad[k]+=motorGrad.reduce((sum,g,i)=>sum+g*this.wME[i][p],0)*(1-f.mState[k]*f.mState[k]);}
+      this.bM[j]=clamp(this.bM[j]+lr*motorGrad[j],-2,2);
     }
-    const hGrad=Array(880).fill(0);
-    for(let j=0;j<64;j++) {
-      const g=emotionGrad[j];
-      for(let k=0;k<881;k++)this.wEmotion[j][k]=clamp(this.wEmotion[j][k]+lr*g*(k===880?s.oldDopamine:s.h[k]),-2,2);
-      this.bEmotion[j]=clamp(this.bEmotion[j]+lr*g,-2,2);
-      for(let k=0;k<880;k++)hGrad[k]+=g*this.wEmotion[j][k];
+    const assocGrad=new Float32Array(1280);
+    for(let j=0;j<128;j++){
+      const row=this.wEA[j],g=emotionGrad[j];
+      for(let k=0;k<1280;k++){assocGrad[k]+=g*row[k];row[k]=clamp(row[k]+lr*g*f.a[k],-2,2);}
+      for(let k=0;k<64;k++)row[1280+k]=clamp(row[1280+k]+lr*g*f.rewardCells[k],-2,2);
+      this.bE[j]=clamp(this.bE[j]+lr*g,-2,2);
     }
-    for(let j=0;j<880;j++) {
-      const g=hGrad[j]*(1-s.h[j]*s.h[j]);
-      this.bSense[j]=clamp(this.bSense[j]+lr*g,-2,2);
-      for(let k=0;k<16;k++)this.wSense[j][k]=clamp(this.wSense[j][k]+lr*g*s.input[k],-2,2);
+    for(let k=0;k<1280;k++){
+      const g=assocGrad[k]*(1-f.a[k]*f.a[k]),row=this.wSA[k];
+      for(let j=0;j<64;j++)row[j]=clamp(row[j]+lr*g*s.state[j],-2,2);
+      this.bA[k]=clamp(this.bA[k]+lr*g,-2,2);
+    }
+    // Reward-modulated Hebbian plasticity in the recurrent memory population.
+    const hebb=lr*td*.18;
+    for(let i=0;i<384;i++){
+      const p=i*8,q=i*4;
+      for(let j=0;j<8;j++){const idx=this.memAIndex[p+j];this.memAWeight[p+j]=clamp(this.memAWeight[p+j]+hebb*f.a[idx]*f.mState[i],-.8,.8);}
+      for(let j=0;j<4;j++){const idx=this.memRIndex[q+j];this.memRWeight[q+j]=clamp(this.memRWeight[q+j]+hebb*s.memory[idx]*f.mState[i],-.8,.8);}
     }
     this.updates++;
   }
-  save(){try{localStorage.setItem("little-brain-save-v3",JSON.stringify({version:3,wSense:this.wSense,bSense:this.bSense,wEmotion:this.wEmotion,bEmotion:this.bEmotion,wMotor:this.wMotor,bMotor:this.bMotor,readout:this.readout,readoutBias:this.readoutBias,dopamineWeights:this.dopamineWeights,dopamineTrace:this.dopamineTrace,updates:this.updates}));return true}catch(e){return false}}
-  load(){try{const d=JSON.parse(localStorage.getItem("little-brain-save-v3"));if(!d||d.version!==3||!Array.isArray(d.wSense)||d.wSense.length!==880)return false;Object.assign(this,d);this.last=null;return true}catch(e){return false}}
+  save(){
+    try{
+      const arrays=["wSA","bA","wEA","bE","wME","bM","readout","readoutBias","memAIndex","memRIndex","memAWeight","memRWeight","memBias","rewardGain","rewardDecay","rewardState","memory"];
+      const data={version:4,arrays:{},dopamine:this.dopamine,dopamineTrace:this.dopamineTrace,updates:this.updates,totalExperience:this.totalExperience,replay:this.replay.slice(-100)};
+      for(const name of arrays)data.arrays[name]=Array.from(this[name]);
+      localStorage.setItem("little-brain-v4",JSON.stringify(data));return true;
+    }catch(e){return false}
+  }
+  load(){
+    try{
+      const d=JSON.parse(localStorage.getItem("little-brain-v4"));if(!d||d.version!==4)return false;
+      const specs={wSA:1280*64,bA:1280,wEA:128*(1280+64),bE:128,wME:128*(128+384),bM:128,readout:3*128,readoutBias:3,memAIndex:384*8,memRIndex:384*4,memAWeight:384*8,memRWeight:384*4,memBias:384,rewardGain:64,rewardDecay:64,rewardState:64,memory:384};
+      for(const [name,size] of Object.entries(specs)){const v=d.arrays?.[name];if(!Array.isArray(v)||v.length!==size)return false;this[name]=name.endsWith("Index")?Uint16Array.from(v):Float32Array.from(v);}
+      this.dopamine=d.dopamine||0;this.dopamineTrace=d.dopamineTrace||0;this.updates=d.updates||0;this.totalExperience=d.totalExperience||0;this.replay=Array.isArray(d.replay)?d.replay.slice(-100):[];this.last=null;return true;
+    }catch(e){return false}
+  }
 }
-function matrix(rows,cols,scale){return Array.from({length:rows},()=>Array.from({length:cols},()=> (Math.random()-.5)*scale*2))}
-function dot(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s}
+function randMatrix(r,c,scale){return Array.from({length:r},()=>Float32Array.from({length:c},()=> (Math.random()-.5)*scale*2))}
 function gaussian(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
