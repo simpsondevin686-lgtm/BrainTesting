@@ -31,10 +31,10 @@ h2{font-size:19px;margin:4px 0 10px}p{line-height:1.45;color:#d2dde2}.hint{font-
 <div class="stat"><strong id="reward">0.00</strong><span>Recent reward</span></div>
 <div class="stat"><strong id="distance">—</strong><span>Nearest tree</span></div>
 <div class="stat"><strong id="learn">0</strong><span>Learning updates</span></div>
-<div class="stat"><strong>256</strong><span>Neurons</span></div>
+<div class="stat"><strong>512</strong><span>Neurons</span></div>
 <div class="stat"><strong id="mode">Learning</strong><span>Brain status</span></div>
 </div><p id="log">The creature starts with random connections. Rewards near trees gradually change its neural connections.</p></section>
-<section class="panel"><h2>What is happening?</h2><p>The creature senses where nearby trees are, then its neural network chooses whether to turn left, turn right, or move forward. Being near a tree gives it a reward. A reward signal strengthens connections that helped produce useful actions.</p><p class="hint">This is a small learning experiment, not a conscious creature. Its brain is simulated in JavaScript and its saved weights stay in this browser.</p></section>
+<section class="panel"><h2>What is happening?</h2><p>The creature senses where nearby trees are, then its neural network outputs continuous turning and thrust values. A dopamine-like reward prediction error compares expected reward with what actually happened and adjusts the connections that produced the action.</p><p class="hint">This is a small learning experiment, not a conscious creature. Its brain is simulated in JavaScript and its saved weights stay in this browser.</p></section>
 </main>
 <script src="brain.js"></script><script src="app.js"></script>
 </body></html>
