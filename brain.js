@@ -51,7 +51,7 @@ class NeuralBrain {
     for(let i=0;i<64;i++){let z=this.predictB[i],row=this.predictW[i];for(let j=0;j<128;j++)z+=row[j]*motor[j];z+=row[128]*action.turn+row[129]*action.thrust;out[i]=Math.tanh(z);}
     return out;
   }
-  act(input,reward) {
+  act(input,reward,externalRewardPulse=0) {
     const prevMem=this.memory.slice(),prevTrace=this.dopamineTrace,prevRewardState=this.rewardState.slice();
     const current=this.forward(input,prevMem,prevTrace,prevRewardState);
     if(this.last){
@@ -61,8 +61,9 @@ class NeuralBrain {
       this.pushReplay(transition);
       const nextValue=current.value;
       const tdError=clamp(reward+this.gamma*nextValue-this.last.value,-1,1);
-      this.applyEligibility(this.last,tdError);
-      this.applyDopamine(tdError);
+      const teachingError=clamp(tdError+Math.max(0,externalRewardPulse)*.35,-1,1);
+      this.applyEligibility(this.last,teachingError);
+      this.applyDopamine(tdError,externalRewardPulse);
       this.totalExperience++;
       if(++this.trainCounter%10===0)this.trainReplay(1);
     }
@@ -92,10 +93,12 @@ class NeuralBrain {
       this.readoutBias[o]=clamp(this.readoutBias[o]+this.learningRate*td*this.actorEligibility[biasIndex]*.015,-2,2);
     }
   }
-  applyDopamine(error){
-    this.dopamine=clamp(error,-1,1);
-    this.dopamineTrace=clamp(this.dopamineTrace*.84+this.dopamine*.5,-1,1);
-    const surprise=Math.abs(error);
+  applyDopamine(error,externalRewardPulse=0){
+    // Cumulative reward meter can grow very large; neural teaching signals stay normalized for numerical stability.
+    this.dopamine=clamp(this.dopamine+Math.max(0,error)*.08+Math.max(0,externalRewardPulse)*.25,0,1e9);
+    const teachingSignal=clamp(error+Math.max(0,externalRewardPulse)*.35,-1,1);
+    this.dopamineTrace=clamp(this.dopamineTrace*.84+teachingSignal*.5,-1,1);
+    const surprise=Math.max(Math.abs(error),Math.min(1,Math.max(0,externalRewardPulse)));
     this.tdSurprise=this.tdSurprise*.97+surprise*.03;
     // Adapt learning speed to prediction surprise, with conservative stability limits.
     this.learningRate=clamp(this.baseLearningRate*(.65+Math.min(2.5,this.tdSurprise*5)),.000012,.00011);
