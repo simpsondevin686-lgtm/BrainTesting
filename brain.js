@@ -28,7 +28,7 @@ class NeuralBrain {
     this.rewardState=new Float32Array(64); this.memory=new Float32Array(384);
     this.replay=[]; this.replayLimit=1200; this.last=null;
     this.dopamine=0; this.dopamineTrace=0; this.updates=0; this.totalExperience=0;
-    this.gamma=.985; this.learningRate=.000035; this.baseLearningRate=.000035; this.tdSurprise=0; this.sigma=.14; this.trainCounter=0;
+    this.gamma=.985; this.learningRate=.000035; this.baseLearningRate=.000035; this.tdSurprise=0; this.eligibilityLambda=.72; this.sigma=.14; this.trainCounter=0;
     this.predictW=randMatrix(64,130,.04); this.predictB=new Float32Array(64); this.predictionError=0; this.actorEligibility=new Float32Array(4*128+4);
   }
   forward(input,previousMemory,dopamineTrace,rewardState=this.rewardState) {
