@@ -10,8 +10,17 @@ function nearest(){let t=trees[0],d=Infinity;for(const q of trees){const n=Math.
 function cell(){return Math.min(9,Math.floor(bug.y/H*10))*14+Math.min(13,Math.floor(bug.x/W*14))}
 function sense(){
  const {t,d}=nearest(),bearing=Math.atan2(t.y-bug.y,t.x-bug.x)-bug.a;
+ // Four short-range ray sensors, relative to the creature's heading.
+ // Each ray reports clear space (near 1) or a nearby wall (near 0).
  const wallAngles=[0,Math.PI/2,Math.PI,-Math.PI/2];
- const wall=wallAngles.map(a=>{const dx=Math.cos(a+bug.a),dy=Math.sin(a+bug.a);const tx=dx>0?(W-18-bug.x)/dx:dx<0?(18-bug.x)/dx:Infinity;const ty=dy>0?(H-18-bug.y)/dy:dy<0?(18-bug.y)/dy:Infinity;return Math.tanh(Math.min(Math.abs(tx),Math.abs(ty))/180)});
+ const wall=wallAngles.map(offset=>{
+   const angle=bug.a+offset,dx=Math.cos(angle),dy=Math.sin(angle);
+   const hits=[];
+   if(dx>1e-6)hits.push((W-18-bug.x)/dx);else if(dx< -1e-6)hits.push((18-bug.x)/dx);
+   if(dy>1e-6)hits.push((H-18-bug.y)/dy);else if(dy< -1e-6)hits.push((18-bug.y)/dy);
+   const distance=Math.min(...hits.filter(v=>v>=0));
+   return Number.isFinite(distance)?Math.tanh(distance/180):1;
+ });
  const treeSignals=trees.slice(0,4).map(q=>{const b=Math.atan2(q.y-bug.y,q.x-bug.x)-bug.a;return Math.exp(-Math.hypot(q.x-bug.x,q.y-bug.y)/260)*Math.cos(b)});
  const treeDetails=[];for(let i=0;i<4;i++){const q=trees[i];if(q){const dx=q.x-bug.x,dy=q.y-bug.y,dist=Math.hypot(dx,dy),b=Math.atan2(dy,dx)-bug.a;treeDetails.push(Math.sin(b),Math.cos(b),Math.min(1,dist/700),Math.exp(-dist/240));}else treeDetails.push(0,0,1,0);}
  const sectors=Array(8).fill(0);for(const q of trees){const b=Math.atan2(q.y-bug.y,q.x-bug.x)-bug.a;const sector=(Math.round(((b+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8);sectors[sector]=Math.max(sectors[sector],Math.exp(-Math.hypot(q.x-bug.x,q.y-bug.y)/300));}
@@ -27,16 +36,20 @@ function update(){
  const {d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);visit[c]=Math.min(65535,visit[c]+1);
  const progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
  const wallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y),danger=wallDistance<55?(55-wallDistance)/55:0;
- const exploreBonus=novelty*.009;
- const treeReward=proximity*.025;
- const progressReward=clamp(progress*.045,-.035,.035);
- const dangerPenalty=danger*.035;
- const energyPenalty=energy<.2?.004:0;
- reward=clamp(progressReward+treeReward+exploreBonus-dangerPenalty-energyPenalty-.003,-.12,.12);
+ // Reward values define the survival task; they do not prescribe a direction.
+ // The neural policy must discover the movements that earn these outcomes.
+ const exploreBonus=novelty*.003;
+ const treeReward=proximity*.055;
+ const progressReward=clamp(progress*.055,-.045,.045);
+ const dangerPenalty=danger*.11;
+ const energyPenalty=energy<.2?.012:0;
+ reward=clamp(progressReward+treeReward+exploreBonus-dangerPenalty-energyPenalty-.006,-.18,.18);
  if(!drag){
    const action=brain.act(sense(),reward);
    bug.a+=action.turn*.24;
-   bug.v=clamp(bug.v+action.thrust*.065,-.5,2.1);
+   // The body has forward propulsion and braking, not reverse locomotion.
+   // The brain still chooses throttle and steering continuously.
+   bug.v=clamp(bug.v+action.thrust*.065,0,2.1);
    bug.x=clamp(bug.x+Math.cos(bug.a)*bug.v*2.1,18,W-18);
    bug.y=clamp(bug.y+Math.sin(bug.a)*bug.v*2.1,18,H-18);
    energy=clamp(energy-Math.abs(bug.v)*.00055+(proximity*.0022),0,1);
