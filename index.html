@@ -21,7 +21,7 @@ h2{font-size:19px;margin:4px 0 10px}p{line-height:1.45;color:#d2dde2}.hint{font-
 <div class="controls"><button id="run">⏸ Pause</button><button id="reset" class="secondary">↻ New brain</button><button id="save" class="secondary">Save brain</button><button id="addTree" class="secondary">Add tree</button></div>
 <p class="hint">Drag the creature to move it manually. Release it and let its own continuous motor system take over.</p></section>
 <section class="panel"><h2>Brain activity</h2><div class="stats">
-<div class="stat"><strong id="age">0</strong><span>Simulation steps</span></div><div class="stat"><strong id="reward">0.00</strong><span>Dopamine prediction error</span></div><div class="stat"><strong id="distance">—</strong><span>Nearest tree</span></div>
+<div class="stat"><strong id="age">0</strong><span>Simulation steps</span></div><div class="stat"><strong id="reward">0.00</strong><span>Cumulative dopamine-like reward</span></div><div class="stat"><strong id="distance">—</strong><span>Nearest tree</span></div>
 <div class="stat"><strong id="learn">0</strong><span>Learning updates</span></div><div class="stat"><strong>2,048</strong><span>Neural units</span></div><div class="stat"><strong id="mode">Learning</strong><span>Brain status</span></div>
 <div class="stat"><strong id="replay">0</strong><span>Replay memories</span></div><div class="stat"><strong id="energy">80%</strong><span>Energy</span></div><div class="stat"><strong id="curiosity">1.00</strong><span>Novelty signal</span></div>
 </div><p id="log">A new brain is starting.</p></section>
@@ -37,4 +37,4 @@ h2{font-size:19px;margin:4px 0 10px}p{line-height:1.45;color:#d2dde2}.hint{font-
 <p>The creature uses an actor-critic reinforcement-learning system. It compares predicted reward with the reward it receives, then uses that prediction error as a dopamine-like teaching signal.</p>
 <p>It stores recent transitions in an experience-replay buffer and trains again on sampled past experiences. A novelty signal encourages exploration, while wall proximity and low energy create costs. Learned weights, internal memory, and a portion of replay experiences are saved in this browser.</p>
 <p class="hint">This is a computational learning experiment, not a conscious animal. Learning is not guaranteed to produce tree-seeking immediately; use repeated trials and compare its behavior over time.</p></section>
-</main><script src="brain.js?v=stability2"></script><script src="app.js?v=tree-reward1"></script></body></html>
+</main><script src="brain.js?v=tree-reward2"></script><script src="app.js?v=tree-reward2"></script></body></html>
