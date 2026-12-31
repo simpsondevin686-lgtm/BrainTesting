@@ -54,8 +54,17 @@ function update(){
    bug.a+=action.turn*.16;
    bug.gaze=clamp(bug.gaze+action.gaze*.045,-.9,.9);
    bug.v=clamp((bug.v+action.thrust*.045)*.985,0,1.7);
-   bug.x=clamp(bug.x+Math.cos(bug.a)*bug.v*2.0,18,W-18);
-   bug.y=clamp(bug.y+Math.sin(bug.a)*bug.v*2.0,18,H-18);
+   const nextX=bug.x+Math.cos(bug.a)*bug.v*2.0;
+   const nextY=bug.y+Math.sin(bug.a)*bug.v*2.0;
+   const hitX=nextX<18||nextX>W-18,hitY=nextY<18||nextY>H-18;
+   bug.x=clamp(nextX,18,W-18);
+   bug.y=clamp(nextY,18,H-18);
+   // Resolve physical boundary contact instead of allowing endless wall pressure.
+   if(hitX||hitY){
+     bug.v=0;
+     if(hitX)bug.a=Math.PI-bug.a;
+     if(hitY)bug.a=-bug.a;
+   }
    energy=clamp(energy-Math.abs(bug.v)*.00055+(proximity*.0022),0,1);
  } else {brain.last=null;}
  steps++;if(++saveTick%1200===0)saveAll();
