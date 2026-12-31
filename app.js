@@ -53,7 +53,7 @@ function update(){
  const energyPenalty=energy<.2?.012:0;
  reward=clamp(progressReward+treeReward+exploreBonus+curiosityBonus+wallEscapeReward-dangerPenalty-energyPenalty-.006+treeTouchReward,-.22,1);
  if(!drag){
-   const action=brain.act(sense(),reward);
+   const action=brain.act(sense(),reward,treeContact?1:0);
    bug.a+=action.turn*.16;
    bug.gaze=clamp(bug.gaze+action.gaze*.045,-.9,.9);
    bug.v=clamp((bug.v+action.thrust*.12)*.99,0,2.4);
@@ -71,7 +71,7 @@ function update(){
    energy=clamp(energy-Math.abs(bug.v)*.00055+(proximity*.0022),0,1);
  } else {brain.last=null;}
  steps++;if(++saveTick%1200===0)saveAll();
- el("age").textContent=steps.toLocaleString();el("reward").textContent=brain.dopamine.toFixed(3);el("distance").textContent=Math.round(d)+" px";el("learn").textContent=brain.updates.toLocaleString();
+ el("age").textContent=steps.toLocaleString();el("reward").textContent=brain.dopamine.toFixed(2);el("distance").textContent=Math.round(d)+" px";el("learn").textContent=brain.updates.toLocaleString();
  if(el("replay"))el("replay").textContent=brain.replay.length.toLocaleString();
  if(el("energy"))el("energy").textContent=Math.round(energy*100)+"%";
  if(el("curiosity"))el("curiosity").textContent=novelty.toFixed(2);
