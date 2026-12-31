@@ -20,7 +20,7 @@ function sense(){
  const vals=[Math.sin(bearing),Math.cos(bearing),Math.min(1,d/700),Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall,...treeDetails,...sectors,...visitAround,energy,novelty,brain.dopamineTrace,brain.dopamine,Math.sin(steps*.01),Math.cos(steps*.01)];
  while(vals.length<64)vals.push(0);return vals.slice(0,64);
 }
-function saveAll(){brain.save();try{localStorage.setItem("little-life-world-v5",JSON.stringify({x:bug.x,y:bug.y,a:bug.a,v:bug.v,energy,steps,visit:Array.from(visit),trees}));}catch(e){}}
+function saveAll(){const brainOK=brain.save();let worldOK=true;try{localStorage.setItem("little-life-world-v5",JSON.stringify({x:bug.x,y:bug.y,a:bug.a,v:bug.v,energy,steps,visit:Array.from(visit),trees}));}catch(e){worldOK=false;}return brainOK&&worldOK;}
 function update(){
  const {d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);visit[c]=Math.min(65535,visit[c]+1);
  const progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
@@ -59,7 +59,7 @@ canvas.addEventListener("pointermove",e=>{if(drag){const p=pos(e),dx=p.x-bug.x,d
 function release(){drag=false;lastDistance=nearest().d}canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);
 el("run").onclick=()=>{running=!running;el("run").textContent=running?"⏸ Pause":"▶ Resume";el("mode").textContent=running?"Learning":"Paused"};
 el("reset").onclick=()=>{localStorage.removeItem("little-brain-v5");localStorage.removeItem("little-life-world-v5");location.reload()};
-el("save").onclick=()=>{saveAll();const ok=true;el("log").textContent=ok?"Brain, recurrent memory, replay samples, creature state, and exploration history saved.":"Browser storage failed; try freeing storage space."};
+el("save").onclick=()=>{const ok=saveAll();el("log").textContent=ok?"Brain, recurrent memory, replay samples, creature state, and exploration history saved.":"Could not save everything. Check available browser storage and try again."};
 if(el("addTree"))el("addTree").onclick=()=>trees.push({x:60+Math.random()*(W-120),y:60+Math.random()*(H-120),r:22+Math.random()*10});
 el("log").textContent=restored?"Restored learned weights, internal memory, and recent replay experiences.":"New 2,048-neuron brain. It learns continuously from rewards, exploration, and repeated experience.";
 draw();loop();
