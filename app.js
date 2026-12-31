@@ -5,6 +5,7 @@ const W=900,H=620;let running=true,drag=false,steps=0,reward=0,lastDistance=null
 const bug={x:450,y:310,a:Math.random()*Math.PI*2,v:0};
 let trees=[{x:170,y:145,r:30},{x:710,y:155,r:32},{x:700,y:470,r:29},{x:195,y:475,r:27}];
 const visit=new Uint16Array(14*10);
+try{const saved=JSON.parse(localStorage.getItem("little-life-world-v4"));if(saved){bug.x=saved.x??bug.x;bug.y=saved.y??bug.y;bug.a=saved.a??bug.a;bug.v=saved.v??0;energy=saved.energy??energy;steps=saved.steps??0;if(Array.isArray(saved.visit)&&saved.visit.length===visit.length)visit.set(saved.visit);if(Array.isArray(saved.trees)&&saved.trees.length)trees=saved.trees;}}catch(e){}
 function nearest(){let t=trees[0],d=Infinity;for(const q of trees){const n=Math.hypot(q.x-bug.x,q.y-bug.y);if(n<d){d=n;t=q}}return {t,d}}
 function cell(){return Math.min(9,Math.floor(bug.y/H*10))*14+Math.min(13,Math.floor(bug.x/W*14))}
 function sense(){
@@ -19,6 +20,7 @@ function sense(){
  const vals=[Math.sin(bearing),Math.cos(bearing),Math.min(1,d/700),Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall,...treeDetails,...sectors,...visitAround,energy,novelty,brain.dopamineTrace,brain.dopamine,Math.sin(steps*.01),Math.cos(steps*.01)];
  while(vals.length<64)vals.push(0);return vals.slice(0,64);
 }
+function saveAll(){brain.save();try{localStorage.setItem("little-life-world-v4",JSON.stringify({x:bug.x,y:bug.y,a:bug.a,v:bug.v,energy,steps,visit:Array.from(visit),trees}));}catch(e){}}
 function update(){
  const {d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);visit[c]=Math.min(65535,visit[c]+1);
  const progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
@@ -37,7 +39,7 @@ function update(){
    bug.y=clamp(bug.y+Math.sin(bug.a)*bug.v*2.1,18,H-18);
    energy=clamp(energy-Math.abs(bug.v)*.00055+(proximity*.0022),0,1);
  } else {brain.last=null;}
- steps++;if(++saveTick%240===0)brain.save();
+ steps++;if(++saveTick%240===0)saveAll();
  el("age").textContent=steps.toLocaleString();el("reward").textContent=brain.dopamine.toFixed(3);el("distance").textContent=Math.round(d)+" px";el("learn").textContent=brain.updates.toLocaleString();
  if(el("replay"))el("replay").textContent=brain.replay.length.toLocaleString();
  if(el("energy"))el("energy").textContent=Math.round(energy*100)+"%";
@@ -56,8 +58,8 @@ canvas.addEventListener("pointerdown",e=>{const p=pos(e);if(Math.hypot(p.x-bug.x
 canvas.addEventListener("pointermove",e=>{if(drag){const p=pos(e),dx=p.x-bug.x,dy=p.y-bug.y;if(Math.hypot(dx,dy)>3)bug.a=Math.atan2(dy,dx);bug.x=p.x;bug.y=p.y;bug.v=0;lastDistance=nearest().d}});
 function release(){drag=false;lastDistance=nearest().d}canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);
 el("run").onclick=()=>{running=!running;el("run").textContent=running?"⏸ Pause":"▶ Resume";el("mode").textContent=running?"Learning":"Paused"};
-el("reset").onclick=()=>{localStorage.removeItem("little-brain-v4");location.reload()};
-el("save").onclick=()=>{const ok=brain.save();el("log").textContent=ok?"Brain, recurrent memory, and replay samples saved in this browser.":"Browser storage failed; try freeing storage space."};
+el("reset").onclick=()=>{localStorage.removeItem("little-brain-v4");localStorage.removeItem("little-life-world-v4");location.reload()};
+el("save").onclick=()=>{saveAll();const ok=true;el("log").textContent=ok?"Brain, recurrent memory, replay samples, creature state, and exploration history saved.":"Browser storage failed; try freeing storage space."};
 if(el("addTree"))el("addTree").onclick=()=>trees.push({x:60+Math.random()*(W-120),y:60+Math.random()*(H-120),r:22+Math.random()*10});
 el("log").textContent=restored?"Restored learned weights, internal memory, and recent replay experiences.":"New 2,048-neuron brain. It learns continuously from rewards, exploration, and repeated experience.";
 draw();loop();
