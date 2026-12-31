@@ -10,7 +10,7 @@ function sense(){const {t,d}=nearest(),bearing=Math.atan2(t.y-bug.y,t.x-bug.x)-b
  const wall=wallAngles.map(a=>{const dx=Math.cos(a+bug.a),dy=Math.sin(a+bug.a);const tx=dx>0?(W-18-bug.x)/dx:dx<0?(18-bug.x)/dx:Infinity;const ty=dy>0?(H-18-bug.y)/dy:dy<0?(18-bug.y)/dy:Infinity;return Math.tanh(Math.min(Math.abs(tx),Math.abs(ty))/180)});
  const treeSignals=trees.slice(0,4).map(q=>{const b=Math.atan2(q.y-bug.y,q.x-bug.x)-bug.a;return Math.exp(-Math.hypot(q.x-bug.x,q.y-bug.y)/260)*Math.cos(b)});
  const nearestSignals=[Math.sin(bearing),Math.cos(bearing),Math.min(1,d/700)];
- return [...nearestSignals,Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall,brain.dopamineTrace,Math.tanh(brain.dopamine),Math.min(1,Math.abs(bug.v)/2)];
+ return [...nearestSignals,Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall];
 }
 function update(){const {d}=nearest(),proximity=Math.max(0,1-d/390);let progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
  reward=clamp(progress*.055+proximity*.012-.002,-.08,.08);
