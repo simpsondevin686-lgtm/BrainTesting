@@ -56,9 +56,9 @@ function update(){
    const action=brain.act(sense(),reward,treeContact?1:0);
    bug.a+=action.turn*.16;
    bug.gaze=clamp(bug.gaze+action.gaze*.045,-.9,.9);
-   bug.v=clamp((bug.v+action.thrust*.12)*.99,0,2.4);
-   const nextX=bug.x+Math.cos(bug.a)*bug.v*2.0;
-   const nextY=bug.y+Math.sin(bug.a)*bug.v*2.0;
+   bug.v=clamp((bug.v+action.thrust*.20)*.99,0,3.6);
+   const nextX=bug.x+Math.cos(bug.a)*bug.v*2.2;
+   const nextY=bug.y+Math.sin(bug.a)*bug.v*2.2;
    const hitX=nextX<18||nextX>W-18,hitY=nextY<18||nextY>H-18;
    bug.x=clamp(nextX,18,W-18);
    bug.y=clamp(nextY,18,H-18);
@@ -85,8 +85,8 @@ function draw(){
 }
 function loop(){if(running)for(let i=0;i<2;i++)update();requestAnimationFrame(loop)}
 function pos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-canvas.addEventListener("pointerdown",e=>{const p=pos(e);if(Math.hypot(p.x-bug.x,p.y-bug.y)<38){drag=true;canvas.setPointerCapture(e.pointerId);bug.v=0}});
-canvas.addEventListener("pointermove",e=>{if(drag){const p=pos(e),dx=p.x-bug.x,dy=p.y-bug.y;if(Math.hypot(dx,dy)>3)bug.a=Math.atan2(dy,dx);bug.x=p.x;bug.y=p.y;bug.v=0;lastDistance=nearest().d}});
+canvas.addEventListener("pointerdown",e=>{const p=pos(e);if(Math.hypot(p.x-bug.x,p.y-bug.y)<90){e.preventDefault();drag=true;canvas.setPointerCapture(e.pointerId);bug.v=0;brain.last=null}});
+canvas.addEventListener("pointermove",e=>{if(drag){const p=pos(e),dx=p.x-bug.x,dy=p.y-bug.y;if(Math.hypot(dx,dy)>3)bug.a=Math.atan2(dy,dx);bug.x=clamp(p.x,18,W-18);bug.y=clamp(p.y,18,H-18);bug.v=0;brain.last=null;lastDistance=nearest().d}});
 function release(){drag=false;lastDistance=nearest().d;lastWallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y)}canvas.addEventListener("pointerup",release);canvas.addEventListener("pointercancel",release);
 el("run").onclick=()=>{running=!running;el("run").textContent=running?"⏸ Pause":"▶ Resume";el("mode").textContent=running?"Learning":"Paused"};
 el("reset").onclick=()=>{localStorage.removeItem("little-brain-v5");localStorage.removeItem("little-brain-v6");localStorage.removeItem("little-life-world-v5");location.reload()};
