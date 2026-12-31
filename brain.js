@@ -30,11 +30,11 @@ class NeuralBrain {
     this.dopamine=0; this.dopamineTrace=0; this.updates=0; this.totalExperience=0;
     this.gamma=.985; this.learningRate=.000035; this.sigma=.28; this.trainCounter=0;
   }
-  forward(input,previousMemory,dopamineTrace) {
+  forward(input,previousMemory,dopamineTrace,rewardState=this.rewardState) {
     const a=new Float32Array(1280);
     for(let i=0;i<1280;i++){let z=this.bA[i],row=this.wSA[i];for(let j=0;j<64;j++)z+=row[j]*input[j];a[i]=Math.tanh(z);}
     const rewardCells=new Float32Array(64);
-    for(let i=0;i<64;i++)rewardCells[i]=Math.tanh(this.rewardState[i]*this.rewardDecay[i]+dopamineTrace*this.rewardGain[i]);
+    for(let i=0;i<64;i++)rewardCells[i]=Math.tanh(rewardState[i]*this.rewardDecay[i]+dopamineTrace*this.rewardGain[i]);
     const e=new Float32Array(128);
     for(let i=0;i<128;i++){let z=this.bE[i],row=this.wEA[i];for(let j=0;j<1280;j++)z+=row[j]*a[j];for(let j=0;j<64;j++)z+=row[1280+j]*rewardCells[j];e[i]=Math.tanh(z);}
     const mState=new Float32Array(384);
@@ -46,10 +46,10 @@ class NeuralBrain {
     return {a,rewardCells,e,mState,motor,turn:out[0],thrust:out[1],value:out[2]};
   }
   act(input,reward) {
-    const prevMem=this.memory.slice(),prevTrace=this.dopamineTrace;
-    const current=this.forward(input,prevMem,prevTrace);
+    const prevMem=this.memory.slice(),prevTrace=this.dopamineTrace,prevRewardState=this.rewardState.slice();
+    const current=this.forward(input,prevMem,prevTrace,prevRewardState);
     if(this.last){
-      const transition={state:this.last.state,memory:this.last.memory,trace:this.last.trace,action:this.last.action,reward,nextState:input.slice(),nextMemory:current.mState.slice(),done:false};
+      const transition={state:this.last.state,memory:this.last.memory,rewardState:this.last.rewardState,trace:this.last.trace,action:this.last.action,reward,nextState:input.slice(),nextMemory:current.mState.slice(),nextRewardState:prevRewardState,done:false};
       this.pushReplay(transition);
       const nextValue=current.value;
       this.applyDopamine(reward+this.gamma*nextValue-this.last.value);
@@ -58,7 +58,7 @@ class NeuralBrain {
     }
     const turn=clamp(current.turn+gaussian()*this.sigma,-1,1);
     const thrust=clamp(current.thrust+gaussian()*this.sigma,-1,1);
-    this.last={state:input.slice(),memory:prevMem,trace:prevTrace,action:{turn,thrust},value:current.value};
+    this.last={state:input.slice(),memory:prevMem,rewardState:prevRewardState,trace:prevTrace,action:{turn,thrust},value:current.value};
     this.memory=current.mState;
     for(let i=0;i<64;i++)this.rewardState[i]=clamp(this.rewardState[i]*this.rewardDecay[i]+this.dopamineTrace*this.rewardGain[i]*.025,-1,1);
     return {turn,thrust};
@@ -70,7 +70,7 @@ class NeuralBrain {
     for(let n=0;n<batchSize;n++){const s=this.replay[Math.floor(Math.random()*this.replay.length)];this.trainOne(s);}
   }
   trainOne(s){
-    const f=this.forward(s.state,s.memory,s.trace),nf=this.forward(s.nextState,s.nextMemory,s.trace);
+    const f=this.forward(s.state,s.memory,s.trace,s.rewardState),nf=this.forward(s.nextState,s.nextMemory,s.trace,s.nextRewardState);
     const td=clamp(s.reward+this.gamma*nf.value-f.value,-1,1);
     const lr=this.learningRate, gTurn=td*(s.action.turn-f.turn)/(this.sigma*this.sigma),gThrust=td*(s.action.thrust-f.thrust)/(this.sigma*this.sigma),gValue=td;
     const motorGrad=new Float32Array(128),oldRead=this.readout.map(r=>r.slice());
@@ -118,7 +118,7 @@ class NeuralBrain {
     try{
       const arrays=["wSA","bA","wEA","bE","wME","bM","readout","readoutBias","memAIndex","memRIndex","memAWeight","memRWeight","memBias","rewardGain","rewardDecay","rewardState","memory"];
       const data={version:4,arrays:{},dopamine:this.dopamine,dopamineTrace:this.dopamineTrace,updates:this.updates,totalExperience:this.totalExperience,
-        replay:this.replay.slice(-64).map(s=>({state:Array.from(s.state),memory:Array.from(s.memory),trace:s.trace,action:s.action,reward:s.reward,nextState:Array.from(s.nextState),nextMemory:Array.from(s.nextMemory),done:s.done}))};
+        replay:this.replay.slice(-48).map(s=>({state:Array.from(s.state),memory:Array.from(s.memory),rewardState:Array.from(s.rewardState),trace:s.trace,action:s.action,reward:s.reward,nextState:Array.from(s.nextState),nextMemory:Array.from(s.nextMemory),nextRewardState:Array.from(s.nextRewardState),done:s.done}))};
       for(const name of arrays){
         const value=this[name],isIndex=name.endsWith("Index"),flat=Array.isArray(value)?value.flatMap(row=>Array.from(row)):Array.from(value);
         data.arrays[name]=packNumbers(flat,isIndex);
@@ -138,7 +138,7 @@ class NeuralBrain {
       }
       this.wSA=rowsFromFlat(this.wSA,1280,64);this.wEA=rowsFromFlat(this.wEA,128,1344);this.wME=rowsFromFlat(this.wME,128,512);this.readout=rowsFromFlat(this.readout,3,128);
       this.dopamine=d.dopamine||0;this.dopamineTrace=d.dopamineTrace||0;this.updates=d.updates||0;this.totalExperience=d.totalExperience||0;
-      this.replay=Array.isArray(d.replay)?d.replay.slice(-64).map(s=>({...s,memory:Float32Array.from(s.memory),nextMemory:Float32Array.from(s.nextMemory)})):[];
+      this.replay=Array.isArray(d.replay)?d.replay.slice(-48).map(s=>({...s,memory:Float32Array.from(s.memory),rewardState:Float32Array.from(s.rewardState),nextMemory:Float32Array.from(s.nextMemory),nextRewardState:Float32Array.from(s.nextRewardState)})):[];
       this.last=null;return true;
     }catch(e){return false}
   }
