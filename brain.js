@@ -29,7 +29,7 @@ class NeuralBrain {
     this.replay=[]; this.replayLimit=1200; this.last=null;
     this.dopamine=0; this.dopamineTrace=0; this.updates=0; this.totalExperience=0;
     this.gamma=.985; this.learningRate=.000035; this.baseLearningRate=.000035; this.tdSurprise=0; this.sigma=.14; this.trainCounter=0;
-    this.predictW=randMatrix(64,130,.04); this.predictB=new Float32Array(64); this.predictionError=0;
+    this.predictW=randMatrix(64,130,.04); this.predictB=new Float32Array(64); this.predictionError=0; this.actorEligibility=new Float32Array(4*128+4);
   }
   forward(input,previousMemory,dopamineTrace,rewardState=this.rewardState) {
     const a=new Float32Array(1280);
@@ -60,7 +60,9 @@ class NeuralBrain {
       const transition={state:this.last.state,memory:this.last.memory,rewardState:this.last.rewardState,trace:this.last.trace,action:this.last.action,reward,nextState:input.slice(),nextMemory:current.mState.slice(),nextRewardState:prevRewardState,done:false};
       this.pushReplay(transition);
       const nextValue=current.value;
-      this.applyDopamine(reward+this.gamma*nextValue-this.last.value);
+      const tdError=clamp(reward+this.gamma*nextValue-this.last.value,-1,1);
+      this.applyEligibility(this.last,tdError);
+      this.applyDopamine(tdError);
       this.totalExperience++;
       if(++this.trainCounter%10===0)this.trainReplay(1);
     }
@@ -69,10 +71,26 @@ class NeuralBrain {
     const gaze=clamp(current.gaze+gaussian()*this.sigma,-1,1);
     const action={turn,thrust,gaze};
     const prediction=this.predict(current.motor,action);
-    this.last={state:input.slice(),memory:prevMem,rewardState:prevRewardState,trace:prevTrace,action,value:current.value,prediction};
+    this.last={state:input.slice(),memory:prevMem,rewardState:prevRewardState,trace:prevTrace,action,means:[current.turn,current.thrust,current.gaze,current.value],motor:current.motor.slice(),value:current.value,prediction};
     this.memory=current.mState;
     for(let i=0;i<64;i++)this.rewardState[i]=clamp(this.rewardState[i]*this.rewardDecay[i]+this.dopamineTrace*this.rewardGain[i]*.025,-1,1);
     return action;
+  }
+  applyEligibility(previous,td){
+    const decay=this.gamma*this.eligibilityLambda;
+    for(let o=0;o<4;o++){
+      const mean=previous.means[o],chosen=o===0?previous.action.turn:o===1?previous.action.thrust:o===2?previous.action.gaze:mean;
+      const score=o===3?0:(chosen-mean)/(this.sigma*this.sigma)*(1-mean*mean);
+      const offset=o*128;
+      for(let j=0;j<128;j++){
+        const k=offset+j;
+        this.actorEligibility[k]=clamp(this.actorEligibility[k]*decay+score*previous.motor[j],-30,30);
+        this.readout[o][j]=clamp(this.readout[o][j]+this.learningRate*td*this.actorEligibility[k]*.08,-2,2);
+      }
+      const biasIndex=512+o;
+      this.actorEligibility[biasIndex]=clamp(this.actorEligibility[biasIndex]*decay+score,-30,30);
+      this.readoutBias[o]=clamp(this.readoutBias[o]+this.learningRate*td*this.actorEligibility[biasIndex]*.08,-2,2);
+    }
   }
   applyDopamine(error){
     this.dopamine=clamp(error,-1,1);
