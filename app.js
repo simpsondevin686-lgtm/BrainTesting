@@ -8,7 +8,7 @@ function nearest(){let t=trees[0],d=Infinity;for(const q of trees){const n=Math.
 function sense(){const {t,d}=nearest(),bearing=Math.atan2(t.y-bug.y,t.x-bug.x)-bug.a;
  const dirs=[0,Math.PI/2,Math.PI,-Math.PI/2],wall=dirs.map(a=>Math.min(1,Math.max(0,Math.min(W/2,H/2)/(Math.abs(Math.cos(a+bug.a)*(W/2-bug.x))+Math.abs(Math.sin(a+bug.a)*(H/2-bug.y))+1))));
  const treeSignals=trees.slice(0,4).map(q=>{const b=Math.atan2(q.y-bug.y,q.x-bug.x)-bug.a;return Math.exp(-Math.hypot(q.x-bug.x,q.y-bug.y)/260)*Math.cos(b)});
- return [Math.sin(bearing),Math.cos(bearing),Math.min(1,d/700),Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall,Math.min(1,Math.abs(bug.v))];
+ return [Math.sin(bearing),Math.cos(bearing),Math.min(1,d/700),Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall];
 }
 function update(){const {d}=nearest(),proximity=Math.max(0,1-d/390);let progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
  reward=clamp(progress*.055+proximity*.012-.002,-.08,.08);
