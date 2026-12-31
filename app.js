@@ -1,7 +1,7 @@
 (() => {
 const canvas=document.getElementById("world"),ctx=canvas.getContext("2d"),el=id=>document.getElementById(id);
 const brain=new NeuralBrain(),restored=brain.load();
-const W=900,H=620;let running=true,drag=false,steps=0,reward=0,lastDistance=null,lastWallDistance=null,saveTick=0,energy=.8;
+const W=900,H=620;let running=true,drag=false,steps=0,reward=0,lastDistance=null,lastWallDistance=null,saveTick=0,energy=.8,touchingTree=false;
 const bug={x:450,y:310,a:Math.random()*Math.PI*2,gaze:0,v:0};
 let trees=[{x:170,y:145,r:30},{x:710,y:155,r:32},{x:700,y:470,r:29},{x:195,y:475,r:27}];
 const visit=new Uint16Array(14*10);
@@ -33,7 +33,10 @@ function sense(){
 }
 function saveAll(){const brainOK=brain.save();let worldOK=true;try{localStorage.setItem("little-life-world-v5",JSON.stringify({x:bug.x,y:bug.y,a:bug.a,gaze:bug.gaze,v:bug.v,energy,steps,visit:Array.from(visit),trees}));}catch(e){worldOK=false;}return brainOK&&worldOK;}
 function update(){
- const {d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);visit[c]=Math.min(65535,visit[c]+1);
+ const {t,d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);
+ const treeContact=d<=t.r+19;
+ const treeTouchReward=treeContact&&!touchingTree?1:0;
+ touchingTree=treeContact;visit[c]=Math.min(65535,visit[c]+1);
  const progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
  const wallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y);
  // Continuous wall-risk feedback begins well before physical contact.
@@ -48,7 +51,7 @@ function update(){
  const dangerPenalty=danger*.14;
  const wallEscapeReward=wallClearanceChange*.035;
  const energyPenalty=energy<.2?.012:0;
- reward=clamp(progressReward+treeReward+exploreBonus+curiosityBonus+wallEscapeReward-dangerPenalty-energyPenalty-.006,-.22,.22);
+ reward=clamp(progressReward+treeReward+exploreBonus+curiosityBonus+wallEscapeReward-dangerPenalty-energyPenalty-.006+treeTouchReward,-.22,1);
  if(!drag){
    const action=brain.act(sense(),reward);
    bug.a+=action.turn*.16;
