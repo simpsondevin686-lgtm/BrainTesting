@@ -17,7 +17,9 @@ function sense(){
  const sectors=Array(8).fill(0);for(const q of trees){const b=Math.atan2(q.y-bug.y,q.x-bug.x)-bug.a;const sector=(Math.round(((b+Math.PI*2)%(Math.PI*2))/(Math.PI/4))%8);sectors[sector]=Math.max(sectors[sector],Math.exp(-Math.hypot(q.x-bug.x,q.y-bug.y)/300));}
  const c=cell(),novelty=1/(1+visit[c]);
  const visitAround=[];for(let i=0;i<8;i++){const x=Math.min(13,Math.max(0,Math.floor(bug.x/W*14)+Math.round(Math.cos(i*Math.PI/4))));const y=Math.min(9,Math.max(0,Math.floor(bug.y/H*10)+Math.round(Math.sin(i*Math.PI/4))));visitAround.push(1/(1+visit[y*14+x]));}
- const vals=[Math.sin(bearing),Math.cos(bearing),Math.min(1,d/700),Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall,...treeDetails,...sectors,...visitAround,energy,novelty,brain.dopamineTrace,brain.dopamine,Math.sin(steps*.01),Math.cos(steps*.01)];
+ const edge=Math.min(bug.x,bug.y,W-bug.x,H-bug.y);
+ const extras=[Math.min(1,trees.length/8),Math.max(0,1-d/260),Math.tanh(bug.v/2),energy<.25?1:0,Math.min(1,Math.abs(brain.dopamineTrace)),Math.min(1,steps/10000),Math.sin(bug.a*2),Math.cos(bug.a*2),Math.min(1,edge/200),Math.min(1,energy*2)];
+ const vals=[Math.sin(bearing),Math.cos(bearing),Math.min(1,d/700),Math.sin(bug.a),Math.cos(bug.a),bug.v,bug.x/W-.5,bug.y/H-.5,...treeSignals,...wall,...treeDetails,...sectors,...visitAround,energy,novelty,brain.dopamineTrace,brain.dopamine,Math.sin(steps*.01),Math.cos(steps*.01),...extras];
  while(vals.length<64)vals.push(0);return vals.slice(0,64);
 }
 function saveAll(){const brainOK=brain.save();let worldOK=true;try{localStorage.setItem("little-life-world-v5",JSON.stringify({x:bug.x,y:bug.y,a:bug.a,v:bug.v,energy,steps,visit:Array.from(visit),trees}));}catch(e){worldOK=false;}return brainOK&&worldOK;}
