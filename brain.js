@@ -80,14 +80,18 @@ class NeuralBrain {
       for(let o=0;o<3;o++)this.readout[o][j]=clamp(this.readout[o][j]+lr*[d0,d1,d2][o]*f.motor[j],-2,2);
     }
     for(let o=0;o<3;o++)this.readoutBias[o]=clamp(this.readoutBias[o]+lr*[gTurn*(1-f.turn*f.turn),gThrust*(1-f.thrust*f.thrust),gValue*(1-f.value*f.value)][o],-2,2);
-    const emotionGrad=new Float32Array(128),memoryGrad=new Float32Array(384);
+    const emotionGrad=new Float32Array(128);
+    // Back-propagate through the motor layer using the pre-update weights.
     for(let j=0;j<128;j++){
-      let back=0,row=this.wME[j];
-      for(let k=0;k<128;k++)back+=motorGrad[k]*row[k];
+      let back=0;
+      for(let i=0;i<128;i++)back+=motorGrad[i]*this.wME[i][j];
       emotionGrad[j]=back*(1-f.e[j]*f.e[j]);
-      for(let k=0;k<128;k++)row[k]=clamp(row[k]+lr*motorGrad[k]*f.e[j],-2,2);
-      for(let k=0;k<384;k++){const p=128+k;memoryGrad[k]+=motorGrad.reduce((sum,g,i)=>sum+g*this.wME[i][p],0)*(1-f.mState[k]*f.mState[k]);}
-      this.bM[j]=clamp(this.bM[j]+lr*motorGrad[j],-2,2);
+    }
+    for(let i=0;i<128;i++){
+      const row=this.wME[i];
+      for(let j=0;j<128;j++)row[j]=clamp(row[j]+lr*motorGrad[i]*f.e[j],-2,2);
+      for(let j=0;j<384;j++)row[128+j]=clamp(row[128+j]+lr*motorGrad[i]*f.mState[j],-2,2);
+      this.bM[i]=clamp(this.bM[i]+lr*motorGrad[i],-2,2);
     }
     const assocGrad=new Float32Array(1280);
     for(let j=0;j<128;j++){
@@ -113,8 +117,12 @@ class NeuralBrain {
   save(){
     try{
       const arrays=["wSA","bA","wEA","bE","wME","bM","readout","readoutBias","memAIndex","memRIndex","memAWeight","memRWeight","memBias","rewardGain","rewardDecay","rewardState","memory"];
-      const data={version:4,arrays:{},dopamine:this.dopamine,dopamineTrace:this.dopamineTrace,updates:this.updates,totalExperience:this.totalExperience,replay:this.replay.slice(-100)};
-      for(const name of arrays)data.arrays[name]=Array.from(this[name]);
+      const data={version:4,arrays:{},dopamine:this.dopamine,dopamineTrace:this.dopamineTrace,updates:this.updates,totalExperience:this.totalExperience,
+        replay:this.replay.slice(-64).map(s=>({state:Array.from(s.state),memory:Array.from(s.memory),trace:s.trace,action:s.action,reward:s.reward,nextState:Array.from(s.nextState),nextMemory:Array.from(s.nextMemory),done:s.done}))};
+      for(const name of arrays){
+        const value=this[name],isIndex=name.endsWith("Index"),flat=Array.isArray(value)?value.flatMap(row=>Array.from(row)):Array.from(value);
+        data.arrays[name]=packNumbers(flat,isIndex);
+      }
       localStorage.setItem("little-brain-v4",JSON.stringify(data));return true;
     }catch(e){return false}
   }
@@ -122,11 +130,32 @@ class NeuralBrain {
     try{
       const d=JSON.parse(localStorage.getItem("little-brain-v4"));if(!d||d.version!==4)return false;
       const specs={wSA:1280*64,bA:1280,wEA:128*(1280+64),bE:128,wME:128*(128+384),bM:128,readout:3*128,readoutBias:3,memAIndex:384*8,memRIndex:384*4,memAWeight:384*8,memRWeight:384*4,memBias:384,rewardGain:64,rewardDecay:64,rewardState:64,memory:384};
-      for(const [name,size] of Object.entries(specs)){const v=d.arrays?.[name];if(!Array.isArray(v)||v.length!==size)return false;this[name]=name.endsWith("Index")?Uint16Array.from(v):Float32Array.from(v);}
-      this.dopamine=d.dopamine||0;this.dopamineTrace=d.dopamineTrace||0;this.updates=d.updates||0;this.totalExperience=d.totalExperience||0;this.replay=Array.isArray(d.replay)?d.replay.slice(-100):[];this.last=null;return true;
+      for(const [name,size] of Object.entries(specs)){
+        const v=d.arrays?.[name];if(typeof v!=="string")return false;
+        const decoded=unpackNumbers(v,name.endsWith("Index"));
+        if(decoded.length!==size)return false;
+        this[name]=decoded;
+      }
+      this.wSA=rowsFromFlat(this.wSA,1280,64);this.wEA=rowsFromFlat(this.wEA,128,1344);this.wME=rowsFromFlat(this.wME,128,512);this.readout=rowsFromFlat(this.readout,3,128);
+      this.dopamine=d.dopamine||0;this.dopamineTrace=d.dopamineTrace||0;this.updates=d.updates||0;this.totalExperience=d.totalExperience||0;
+      this.replay=Array.isArray(d.replay)?d.replay.slice(-64).map(s=>({...s,memory:Float32Array.from(s.memory),nextMemory:Float32Array.from(s.nextMemory)})):[];
+      this.last=null;return true;
     }catch(e){return false}
   }
 }
 function randMatrix(r,c,scale){return Array.from({length:r},()=>Float32Array.from({length:c},()=> (Math.random()-.5)*scale*2))}
 function gaussian(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function packNumbers(values,asIndex){
+  const typed=asIndex?Uint16Array.from(values):Float32Array.from(values);
+  const bytes=new Uint8Array(typed.buffer);let binary="";
+  for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+  return btoa(binary);
+}
+function unpackNumbers(encoded,asIndex){
+  const binary=atob(encoded),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  const copy=bytes.buffer.slice(0),typed=asIndex?new Uint16Array(copy):new Float32Array(copy);
+  return typed;
+}
+function rowsFromFlat(flat,rows,cols){const out=[];for(let i=0;i<rows;i++)out.push(flat.slice(i*cols,(i+1)*cols));return out;}
