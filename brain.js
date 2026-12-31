@@ -28,7 +28,7 @@ class NeuralBrain {
     this.rewardState=new Float32Array(64); this.memory=new Float32Array(384);
     this.replay=[]; this.replayLimit=1200; this.last=null;
     this.dopamine=0; this.dopamineTrace=0; this.updates=0; this.totalExperience=0;
-    this.gamma=.985; this.learningRate=.000035; this.sigma=.14; this.trainCounter=0;
+    this.gamma=.985; this.learningRate=.000035; this.baseLearningRate=.000035; this.tdSurprise=0; this.sigma=.14; this.trainCounter=0;
     this.predictW=randMatrix(64,130,.04); this.predictB=new Float32Array(64); this.predictionError=0;
   }
   forward(input,previousMemory,dopamineTrace,rewardState=this.rewardState) {
@@ -74,15 +74,32 @@ class NeuralBrain {
     for(let i=0;i<64;i++)this.rewardState[i]=clamp(this.rewardState[i]*this.rewardDecay[i]+this.dopamineTrace*this.rewardGain[i]*.025,-1,1);
     return action;
   }
-  applyDopamine(error){this.dopamine=clamp(error,-1,1);this.dopamineTrace=clamp(this.dopamineTrace*.84+this.dopamine*.5,-1,1);}
-  pushReplay(t){if(this.replay.length>=this.replayLimit)this.replay.shift();this.replay.push(t);}
+  applyDopamine(error){
+    this.dopamine=clamp(error,-1,1);
+    this.dopamineTrace=clamp(this.dopamineTrace*.84+this.dopamine*.5,-1,1);
+    const surprise=Math.abs(error);
+    this.tdSurprise=this.tdSurprise*.97+surprise*.03;
+    // Adapt learning speed to prediction surprise, with conservative stability limits.
+    this.learningRate=clamp(this.baseLearningRate*(.65+Math.min(2.5,this.tdSurprise*5)),.000012,.00011);
+  }
+  pushReplay(t){
+    t.priority=Math.max(.02,Math.abs(t.reward)+this.tdSurprise+.05);
+    if(this.replay.length>=this.replayLimit)this.replay.shift();
+    this.replay.push(t);
+  }
   trainReplay(batchSize){
     if(this.replay.length<8)return;
-    for(let n=0;n<batchSize;n++){const s=this.replay[Math.floor(Math.random()*this.replay.length)];this.trainOne(s);}
+    // Prioritized replay revisits transitions with larger prediction/reward errors.
+    let total=0;for(const s of this.replay)total+=Math.max(.001,s.priority||.05);
+    for(let n=0;n<batchSize;n++){
+      let pick=Math.random()*total,s=this.replay[this.replay.length-1];
+      for(const item of this.replay){pick-=Math.max(.001,item.priority||.05);if(pick<=0){s=item;break;}}
+      this.trainOne(s);
+    }
   }
   trainOne(s){
     const f=this.forward(s.state,s.memory,s.trace,s.rewardState),nf=this.forward(s.nextState,s.nextMemory,s.trace,s.nextRewardState);
-    const td=clamp(s.reward+this.gamma*nf.value-f.value,-1,1);
+    const td=clamp(s.reward+this.gamma*nf.value-f.value,-1,1);\n    s.priority=Math.max(.02,Math.abs(td)+.03);
     const lr=this.learningRate, gTurn=td*(s.action.turn-f.turn)/(this.sigma*this.sigma),gThrust=td*(s.action.thrust-f.thrust)/(this.sigma*this.sigma),gGaze=td*((s.action.gaze||0)-f.gaze)/(this.sigma*this.sigma),gValue=td;
     const motorGrad=new Float32Array(128),oldRead=this.readout.map(r=>r.slice());
     for(let j=0;j<128;j++){
