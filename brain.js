@@ -85,11 +85,11 @@ class NeuralBrain {
       for(let j=0;j<128;j++){
         const k=offset+j;
         this.actorEligibility[k]=clamp(this.actorEligibility[k]*decay+score*previous.motor[j],-30,30);
-        this.readout[o][j]=clamp(this.readout[o][j]+this.learningRate*td*this.actorEligibility[k]*.08,-2,2);
+        this.readout[o][j]=clamp(this.readout[o][j]+this.learningRate*td*this.actorEligibility[k]*.015,-2,2);
       }
       const biasIndex=512+o;
       this.actorEligibility[biasIndex]=clamp(this.actorEligibility[biasIndex]*decay+score,-30,30);
-      this.readoutBias[o]=clamp(this.readoutBias[o]+this.learningRate*td*this.actorEligibility[biasIndex]*.08,-2,2);
+      this.readoutBias[o]=clamp(this.readoutBias[o]+this.learningRate*td*this.actorEligibility[biasIndex]*.015,-2,2);
     }
   }
   applyDopamine(error){
