@@ -43,7 +43,7 @@ class NeuralBrain {
     const motor=new Float32Array(128);
     for(let i=0;i<128;i++){let z=this.bM[i],row=this.wME[i];for(let j=0;j<128;j++)z+=row[j]*e[j];for(let j=0;j<384;j++)z+=row[128+j]*mState[j];motor[i]=Math.tanh(z);}
     const out=new Float32Array(4);
-    for(let i=0;i<3;i++){let z=this.readoutBias[i],row=this.readout[i];for(let j=0;j<128;j++)z+=row[j]*motor[j];out[i]=i===2?Math.tanh(z):Math.tanh(z);}
+    for(let i=0;i<4;i++){let z=this.readoutBias[i],row=this.readout[i];for(let j=0;j<128;j++)z+=row[j]*motor[j];out[i]=Math.tanh(z);}
     return {a,rewardCells,e,mState,motor,turn:out[0],thrust:out[1],gaze:out[2],value:out[3]};
   }
   predict(motor,action){
