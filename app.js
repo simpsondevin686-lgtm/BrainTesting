@@ -1,7 +1,7 @@
 (() => {
 const canvas=document.getElementById("world"),ctx=canvas.getContext("2d"),el=id=>document.getElementById(id);
 const brain=new NeuralBrain(),restored=brain.load();
-const W=900,H=620;let running=true,drag=false,steps=0,reward=0,lastDistance=null,lastWallDistance=null,saveTick=0,energy=.8,touchingTree=false;
+const W=900,H=620;let running=true,drag=false,steps=0,reward=0,lastDistance=null,lastWallDistance=null,saveTick=0,energy=.8,touchingTree=false,previousTreeContact=false;
 const bug={x:450,y:310,a:Math.random()*Math.PI*2,gaze:0,v:0};
 let trees=[{x:170,y:145,r:30},{x:710,y:155,r:32},{x:700,y:470,r:29},{x:195,y:475,r:27}];
 const visit=new Uint16Array(14*10);
@@ -35,7 +35,8 @@ function saveAll(){const brainOK=brain.save();let worldOK=true;try{localStorage.
 function update(){
  const {t,d}=nearest(),proximity=Math.max(0,1-d/260),c=cell(),novelty=1/(1+visit[c]);
  const treeContact=d<=t.r+19;
- const treeTouchReward=treeContact?1:0;
+ const leftTree=previousTreeContact&&!treeContact;
+ previousTreeContact=treeContact;
  touchingTree=treeContact;visit[c]=Math.min(65535,visit[c]+1);
  const progress=lastDistance===null?0:(lastDistance-d)/45;lastDistance=d;
  const wallDistance=Math.min(bug.x,bug.y,W-bug.x,H-bug.y);
@@ -51,9 +52,13 @@ function update(){
  const dangerPenalty=danger*.14;
  const wallEscapeReward=wallClearanceChange*.035;
  const energyPenalty=energy<.2?.012:0;
- reward=clamp(progressReward+treeReward+exploreBonus+curiosityBonus+wallEscapeReward-dangerPenalty-energyPenalty-.006+treeTouchReward,-.22,1);
+ // Reward sustained contact, and make losing a rewarding contact noticeable.
+ // This teaches a preference through consequences; it does not command the creature to stay.
+ const treeStayReward=treeContact?.12:0;
+ const treeExitPenalty=leftTree?.18:0;
+ reward=clamp(progressReward+treeReward+exploreBonus+curiosityBonus+wallEscapeReward-dangerPenalty-energyPenalty-.006+treeStayReward-treeExitPenalty,-.35,.45);
  if(!drag){
-   const action=brain.act(sense(),reward,treeContact?1:0);
+   const action=brain.act(sense(),reward,treeContact?.35:0);
    bug.a+=action.turn*.16;
    bug.gaze=clamp(bug.gaze+action.gaze*.045,-.9,.9);
    bug.v=clamp((bug.v+action.thrust*.28)*.99,0,5.0);
